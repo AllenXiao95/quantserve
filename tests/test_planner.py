@@ -141,6 +141,26 @@ def test_exporters_are_valid_and_portable():
     assert "livenessProbe" in container
 
 
+def test_hf_config_fetch_sends_the_package_version_as_user_agent(monkeypatch):
+    import quantserve
+    from quantserve.planner import hf_config
+
+    seen = {}
+
+    class Response:
+        status_code = 404
+
+    def fake_get(url, headers, **kwargs):
+        seen.update(headers)
+        return Response()
+
+    monkeypatch.setattr(hf_config.httpx, "get", fake_get)
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.delenv("HUGGING_FACE_HUB_TOKEN", raising=False)
+    assert hf_config._fetch_hf_config_json("org/model") is None
+    assert seen == {"User-Agent": f"quantserve/{quantserve.__version__}"}
+
+
 def test_qwen3_moe_uses_all_experts_for_weights():
     cfg = {
         "architectures": ["Qwen3MoeForCausalLM"],
